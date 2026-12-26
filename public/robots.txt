@@ -27,4 +27,4 @@ Allow: /
 User-agent: CCBot
 Disallow: /
 
-Sitemap: https://diff-viewer.vercel.app/sitemap.xml
+Sitemap: https://diff-viewer-olive.vercel.app/sitemap.xml

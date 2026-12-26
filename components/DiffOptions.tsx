@@ -38,12 +38,13 @@ export default function DiffOptions({
     <div className="bg-gray-900 border border-gray-800 rounded-lg p-4">
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-2">
+          <span id="view-mode" className="block text-sm font-medium text-gray-300 mb-2">
             {t.viewMode}
-          </label>
-          <div className="flex gap-2">
+          </span>
+          <div role="group" aria-labelledby="view-mode" className="flex gap-2">
             <button
               onClick={() => onViewModeChange('unified')}
+              aria-pressed={viewMode === 'unified'}
               className={`flex-1 px-3 py-2 text-sm rounded transition-colors ${
                 viewMode === 'unified'
                   ? 'bg-blue-600 text-white'
@@ -54,6 +55,7 @@ export default function DiffOptions({
             </button>
             <button
               onClick={() => onViewModeChange('side-by-side')}
+              aria-pressed={viewMode === 'side-by-side'}
               className={`flex-1 px-3 py-2 text-sm rounded transition-colors ${
                 viewMode === 'side-by-side'
                   ? 'bg-blue-600 text-white'
@@ -66,10 +68,11 @@ export default function DiffOptions({
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-2">
+          <label htmlFor="granularity" className="block text-sm font-medium text-gray-300 mb-2">
             {t.granularity}
           </label>
           <select
+            id="granularity"
             value={granularity}
             onChange={(e) => onGranularityChange(e.target.value as Granularity)}
             className="w-full bg-gray-800 text-white border border-gray-700 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"

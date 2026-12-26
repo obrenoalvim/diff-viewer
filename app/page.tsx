@@ -72,9 +72,7 @@ export default function Home() {
     setToastMessage(message);
   }, []);
 
-  if (!mounted) {
-    return null;
-  }
+  const closeToast = useCallback(() => setToastMessage(null), []);
 
   return (
     <div className="min-h-screen bg-gray-950 text-white">
@@ -115,7 +113,7 @@ export default function Home() {
         <Toolbar diff={diff} mode={viewMode} onToast={showToast} />
       </main>
 
-      {toastMessage && <Toast message={toastMessage} onClose={() => setToastMessage(null)} />}
+      {toastMessage && <Toast message={toastMessage} onClose={closeToast} />}
     </div>
   );
 }

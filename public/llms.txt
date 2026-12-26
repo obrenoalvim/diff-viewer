@@ -4,7 +4,7 @@
 
 ## What it does
 
-Text Diff Viewer lets you paste two texts side by side and instantly see what changed between them. No server, no signup, no data sent anywhere — everything runs in the browser.
+Text Diff Viewer lets you paste two texts side by side and instantly see what changed between them. No server, no signup, no data sent anywhere: everything runs in the browser.
 
 ## Key features
 
@@ -26,9 +26,9 @@ Text Diff Viewer lets you paste two texts side by side and instantly see what ch
 
 ## Technology
 
-Built with Next.js 13 (App Router), TypeScript, Tailwind CSS, and the `diff` library for accurate comparison.
+Built with Next.js 15 (App Router), TypeScript, Tailwind CSS, and the `diff` library for accurate comparison.
 
 ## Links
 
-- App: https://diff-viewer.vercel.app
-- Source: https://github.com/obrenoalvim/diff-viewer
+- [App](https://diff-viewer-olive.vercel.app/): paste two texts and compare them
+- [Source code](https://github.com/obrenoalvim/diff-viewer): repository and docs

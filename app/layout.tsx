@@ -5,15 +5,15 @@ import { I18nProvider } from '@/lib/i18n';
 
 const inter = Inter({ subsets: ['latin'] });
 
-const siteUrl = 'https://diff-viewer.vercel.app';
+const siteUrl = 'https://diff-viewer-olive.vercel.app';
 
 export const metadata: Metadata = {
   title: {
-    default: 'Text Diff Viewer — Compare Text Online Free',
+    default: 'Text Diff Viewer: Compare Text Online Free',
     template: '%s | Text Diff Viewer',
   },
   description:
-    'Free online text diff tool. Paste two texts and instantly see what changed — line, word, or character level. Unified and side-by-side views. No signup, no server, 100% client-side.',
+    'Free online text diff tool. Paste two texts and instantly see what changed, by line, word, or character level. Unified and side-by-side views. No signup, no server, 100% client-side.',
   keywords: [
     'text diff',
     'diff viewer',
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   alternates: { canonical: '/' },
   openGraph: {
-    title: 'Text Diff Viewer — Compare Text Online Free',
+    title: 'Text Diff Viewer: Compare Text Online Free',
     description:
       'Paste two texts and instantly see what changed. Free, fast, no signup required. Supports unified and side-by-side views.',
     url: siteUrl,
@@ -41,9 +41,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Text Diff Viewer — Compare Text Online Free',
+    title: 'Text Diff Viewer: Compare Text Online Free',
     description:
-      'Free online diff tool — compare any two texts instantly. Unified and side-by-side views, line/word/character granularity.',
+      'Free online diff tool: compare any two texts instantly. Unified and side-by-side views, line/word/character granularity.',
     creator: '@obrenoalvim',
   },
   robots: {

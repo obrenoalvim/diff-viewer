@@ -51,7 +51,7 @@ export default function Toolbar({ diff, mode, onToast }: ToolbarProps) {
       <button
         onClick={handleExportHTML}
         disabled={!diff.hasChanges}
-        className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 disabled:bg-gray-700 disabled:text-gray-500 disabled:cursor-not-allowed text-white rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-green-500"
+        className="flex items-center gap-2 px-4 py-2 bg-green-700 hover:bg-green-800 disabled:bg-gray-700 disabled:text-gray-500 disabled:cursor-not-allowed text-white rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-green-500"
       >
         <Download className="h-4 w-4" />
         {t.exportHtml}

@@ -1,4 +1,4 @@
-import { diffLines, diffWords, diffChars, Change } from 'diff';
+import { diffLines, diffWords, diffChars, type Change } from 'diff';
 
 export type DiffMode = 'unified' | 'side-by-side';
 export type Granularity = 'lines' | 'words' | 'characters';
@@ -31,10 +31,6 @@ function normalizeText(text: string, options: DiffOptions): string {
       .join('\n');
   }
 
-  if (options.ignoreCase) {
-    normalized = normalized.toLowerCase();
-  }
-
   return normalized;
 }
 
@@ -43,21 +39,26 @@ export function computeDiff(
   rightText: string,
   options: DiffOptions = {}
 ): ProcessedDiff {
-  const normalizedLeft = normalizeText(leftText, options);
-  const normalizedRight = normalizeText(rightText, options);
+  let normalizedLeft = normalizeText(leftText, options);
+  let normalizedRight = normalizeText(rightText, options);
+  const { ignoreCase } = options;
 
   let changes: Change[];
 
   switch (options.granularity) {
     case 'words':
-      changes = diffWords(normalizedLeft, normalizedRight);
+      changes = diffWords(normalizedLeft, normalizedRight, { ignoreCase });
       break;
     case 'characters':
-      changes = diffChars(normalizedLeft, normalizedRight);
+      changes = diffChars(normalizedLeft, normalizedRight, { ignoreCase });
       break;
     case 'lines':
     default:
-      changes = diffLines(normalizedLeft, normalizedRight);
+      if (normalizedLeft && normalizedRight && !normalizedLeft.endsWith('\n') && !normalizedRight.endsWith('\n')) {
+        normalizedLeft += '\n';
+        normalizedRight += '\n';
+      }
+      changes = diffLines(normalizedLeft, normalizedRight, { ignoreCase } as object);
       break;
   }
 

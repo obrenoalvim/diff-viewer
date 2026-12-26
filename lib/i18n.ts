@@ -22,24 +22,22 @@ const I18nContext = createContext<I18nContextType | undefined>(undefined);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<Language>('en');
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     const stored = localStorage.getItem('language') as Language | null;
     if (stored && (stored === 'en' || stored === 'pt')) {
       setLanguageState(stored);
     }
-    setMounted(true);
   }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = language === 'pt' ? 'pt-BR' : 'en';
+  }, [language]);
 
   const setLanguage = (lang: Language) => {
     setLanguageState(lang);
     localStorage.setItem('language', lang);
   };
-
-  if (!mounted) {
-    return null;
-  }
 
   const value = { language, setLanguage, t: translations[language] };
 
