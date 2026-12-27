@@ -1,4 +1,5 @@
-import { diffLines, diffWords, diffChars, type Change } from 'diff';
+import { diffArrays, diffWordsWithSpace, diffChars, type Change } from 'diff';
+import { buildRows, isByLine, unifiedLines, type Part } from './rows.ts';
 
 export type DiffMode = 'unified' | 'side-by-side';
 export type Granularity = 'lines' | 'words' | 'characters';
@@ -14,11 +15,14 @@ export interface DiffHunk {
   value: string;
   lineNumber?: number;
   changes?: Change[];
+  leftValue?: string;
+  rightValue?: string;
 }
 
 export interface ProcessedDiff {
   hunks: DiffHunk[];
   hasChanges: boolean;
+  options?: DiffOptions;
 }
 
 function normalizeText(text: string, options: DiffOptions): string {
@@ -39,68 +43,87 @@ export function computeDiff(
   rightText: string,
   options: DiffOptions = {}
 ): ProcessedDiff {
-  let normalizedLeft = normalizeText(leftText, options);
-  let normalizedRight = normalizeText(rightText, options);
-  const { ignoreCase } = options;
+  const left = leftText.replace(/\r\n/g, '\n');
+  const right = rightText.replace(/\r\n/g, '\n');
+  const hunks =
+    !options.granularity || options.granularity === 'lines'
+      ? diffByLine(left, right, options)
+      : diffByPiece(left, right, options);
+  const hasChanges = hunks.some((h) => h.type !== 'unchanged');
 
-  let changes: Change[];
+  return { hunks, hasChanges, options };
+}
 
-  switch (options.granularity) {
-    case 'words':
-      changes = diffWords(normalizedLeft, normalizedRight, { ignoreCase });
-      break;
-    case 'characters':
-      changes = diffChars(normalizedLeft, normalizedRight, { ignoreCase });
-      break;
-    case 'lines':
-    default:
-      if (normalizedLeft && normalizedRight && !normalizedLeft.endsWith('\n') && !normalizedRight.endsWith('\n')) {
-        normalizedLeft += '\n';
-        normalizedRight += '\n';
-      }
-      changes = diffLines(normalizedLeft, normalizedRight, { ignoreCase } as object);
-      break;
+function toLines(text: string): string[] {
+  return text.match(/[^\n]*\n|[^\n]+/g) || [];
+}
+
+function diffByLine(left: string, right: string, options: DiffOptions): DiffHunk[] {
+  if (left && right && !left.endsWith('\n') && !right.endsWith('\n')) {
+    left += '\n';
+    right += '\n';
   }
+  const leftLines = toLines(left);
+  const rightLines = toLines(right);
 
-  const isLineGranularity = !options.granularity || options.granularity === 'lines';
-  let leftLineNumber = 1;
-  let rightLineNumber = 1;
+  const key = (line: string) => {
+    let result = line;
+    if (options.ignoreWhitespace) {
+      result = normalizeText(line, options) + (line.endsWith('\n') ? '\n' : '');
+    }
+    return options.ignoreCase ? result.toLowerCase() : result;
+  };
+  const changes = diffArrays(leftLines.map(key), rightLines.map(key));
 
-  const hunks: DiffHunk[] = changes.map((change) => {
-    let type: 'added' | 'removed' | 'unchanged';
-    let lineNumber: number | undefined;
+  let leftAt = 0;
+  let rightAt = 0;
+
+  return changes.map((change): DiffHunk => {
+    const count = change.value.length;
+    const takeLeft = () => leftLines.slice(leftAt, (leftAt += count)).join('');
+    const takeRight = () => rightLines.slice(rightAt, (rightAt += count)).join('');
 
     if (change.added) {
-      type = 'added';
-      lineNumber = rightLineNumber;
-      if (isLineGranularity) rightLineNumber += change.count || 0;
-    } else if (change.removed) {
-      type = 'removed';
-      lineNumber = leftLineNumber;
-      if (isLineGranularity) leftLineNumber += change.count || 0;
-    } else {
-      type = 'unchanged';
-      lineNumber = leftLineNumber;
-      if (isLineGranularity) {
-        leftLineNumber += change.count || 0;
-        rightLineNumber += change.count || 0;
-      }
+      const lineNumber = rightAt + 1;
+      return { type: 'added', value: takeRight(), lineNumber };
     }
-
-    return {
-      type,
-      value: change.value,
-      lineNumber: isLineGranularity ? lineNumber : undefined,
-      changes: isLineGranularity ? undefined : [change],
-    };
+    const lineNumber = leftAt + 1;
+    if (change.removed) {
+      return { type: 'removed', value: takeLeft(), lineNumber };
+    }
+    const leftValue = takeLeft();
+    const rightValue = takeRight();
+    const value = options.ignoreWhitespace ? leftValue : rightValue;
+    return { type: 'unchanged', value, lineNumber, leftValue, rightValue };
   });
+}
 
-  const hasChanges = changes.some(c => c.added || c.removed);
+function diffByPiece(left: string, right: string, options: DiffOptions): DiffHunk[] {
+  const normalizedLeft = normalizeText(left, options);
+  const normalizedRight = normalizeText(right, options);
+  const diff = options.granularity === 'words' ? diffWordsWithSpace : diffChars;
+  const changes = diff(normalizedLeft, normalizedRight, { ignoreCase: options.ignoreCase });
+  let leftAt = 0;
 
-  return { hunks, hasChanges };
+  return changes.map((change): DiffHunk => {
+    const type = change.added ? 'added' : change.removed ? 'removed' : 'unchanged';
+    const hunk: DiffHunk = { type, value: change.value, changes: [change] };
+    if (type === 'unchanged') {
+      hunk.leftValue = normalizedLeft.slice(leftAt, leftAt + change.value.length);
+    }
+    if (type !== 'added') leftAt += change.value.length;
+    return hunk;
+  });
 }
 
 export function diffToText(diff: ProcessedDiff): string {
+  if (!isByLine(diff)) {
+    const prefixes = { added: '+', removed: '-', unchanged: ' ' };
+    return unifiedLines(buildRows(diff), diff)
+      .map((line) => `${prefixes[line.type]} ${line.parts.map((p) => p.text).join('')}`)
+      .join('\n');
+  }
+
   return diff.hunks
     .map((hunk) => {
       const lines = hunk.value.split('\n').filter((l, i, arr) => l || i < arr.length - 1);
@@ -146,6 +169,15 @@ export function diffToHTML(diff: ProcessedDiff, mode: DiffMode = 'unified'): str
         background: transparent;
         color: #d4d4d4;
       }
+      mark {
+        color: inherit;
+      }
+      .added mark {
+        background: #2f6f2f;
+      }
+      .removed mark {
+        background: #7a2a2a;
+      }
       .line-number {
         display: inline-block;
         width: 50px;
@@ -155,16 +187,14 @@ export function diffToHTML(diff: ProcessedDiff, mode: DiffMode = 'unified'): str
     </style>
   `;
 
-  const diffHTML = diff.hunks
-    .map((hunk, index) => {
-      const lines = hunk.value.split('\n').filter((l, i, arr) => l || i < arr.length - 1);
-      return lines
-        .map((line, lineIndex) => {
-          const lineNum = hunk.lineNumber ? hunk.lineNumber + lineIndex : '';
-          return `<div class="diff-line ${hunk.type}"><span class="line-number">${lineNum}</span>${escapeHtml(line)}</div>`;
-        })
-        .join('');
-    })
+  const marked = !isByLine(diff);
+  const partToHTML = ({ text, changed }: Part) =>
+    changed && marked ? `<mark>${escapeHtml(text)}</mark>` : escapeHtml(text);
+  const diffHTML = unifiedLines(buildRows(diff), diff)
+    .map(
+      (line) =>
+        `<div class="diff-line ${line.type}"><span class="line-number">${line.number}</span>${line.parts.map(partToHTML).join('')}</div>`
+    )
     .join('');
 
   return `<!DOCTYPE html>
@@ -185,7 +215,5 @@ export function diffToHTML(diff: ProcessedDiff, mode: DiffMode = 'unified'): str
 }
 
 function escapeHtml(text: string): string {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { useI18n } from '@/lib/i18n';
 import { useEffect } from 'react';
 import { CircleCheck as CheckCircle, X } from 'lucide-react';
 
@@ -9,6 +10,8 @@ interface ToastProps {
 }
 
 export default function Toast({ message, onClose }: ToastProps) {
+  const { t } = useI18n();
+
   useEffect(() => {
     const timer = setTimeout(() => {
       onClose();
@@ -25,7 +28,7 @@ export default function Toast({ message, onClose }: ToastProps) {
         <button
           onClick={onClose}
           className="text-gray-400 hover:text-gray-200 transition-colors"
-          aria-label="Close notification"
+          aria-label={t.closeNotification}
         >
           <X className="h-4 w-4" />
         </button>

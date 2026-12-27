@@ -24,5 +24,8 @@
   "pastedFromClipboard": "Colado da área de transferência!",
   "clipboardError": "Não foi possível acessar a área de transferência",
   "noChanges": "Nenhuma alteração detectada",
-  "unchangedLines": "linhas inalteradas"
+  "unchangedLines": "linhas inalteradas",
+  "unchangedLine": "linha inalterada",
+  "placeholder": "Digite ou cole o texto aqui",
+  "closeNotification": "Fechar aviso"
 }
