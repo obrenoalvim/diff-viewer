@@ -24,5 +24,8 @@
   "pastedFromClipboard": "Pasted from clipboard!",
   "clipboardError": "Unable to access clipboard",
   "noChanges": "No changes detected",
-  "unchangedLines": "unchanged lines"
+  "unchangedLines": "unchanged lines",
+  "unchangedLine": "unchanged line",
+  "placeholder": "Enter or paste text here...",
+  "closeNotification": "Close notification"
 }

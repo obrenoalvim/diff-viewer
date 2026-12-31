@@ -1,15 +1,72 @@
 'use client';
 
 import { useI18n } from '@/lib/i18n';
-import { ProcessedDiff, DiffMode, DiffHunk } from '@/lib/diff';
+import { ProcessedDiff, DiffMode } from '@/lib/diff';
+import { buildRows, foldRows, unifiedLines, Fold, Part, Row } from '@/lib/rows';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { useState } from 'react';
+import { ReactNode, useMemo, useState } from 'react';
 
 interface DiffViewProps {
   diff: ProcessedDiff;
   mode: DiffMode;
   showLineNumbers: boolean;
   collapseUnchanged: boolean;
+}
+
+const styles = {
+  unchanged: { prefix: ' ', row: '', text: 'text-gray-300', mark: '', border: 'border-transparent' },
+  added: {
+    prefix: '+',
+    row: 'bg-green-900/20',
+    text: 'text-green-400',
+    mark: 'bg-green-700/50',
+    border: 'border-green-600',
+  },
+  removed: {
+    prefix: '-',
+    row: 'bg-red-900/20',
+    text: 'text-red-400',
+    mark: 'bg-red-700/50',
+    border: 'border-red-600',
+  },
+};
+
+function Cell({
+  type,
+  number,
+  parts,
+  showLineNumbers,
+  className = '',
+}: {
+  type: keyof typeof styles;
+  number: number;
+  parts: Part[];
+  showLineNumbers: boolean;
+  className?: string;
+}) {
+  const style = styles[type];
+
+  return (
+    <div className={`flex min-w-0 min-h-[1.75rem] ${style.row} ${className}`}>
+      {showLineNumbers && (
+        <span className="px-1 sm:px-4 py-1 shrink-0 min-w-[2rem] sm:min-w-[60px] text-right text-gray-500 select-none">
+          {number}
+        </span>
+      )}
+      <span className={`px-1 sm:px-2 py-1 whitespace-pre ${style.text} select-none`}>
+        {style.prefix}
+      </span>
+      <pre
+        className={`px-1 sm:px-2 py-1 flex-1 min-w-0 ${style.text} whitespace-pre-wrap break-all`}
+      >
+        {parts.map((part, i) => (
+          <span key={i} className={part.changed ? style.mark : undefined}>
+            {part.text}
+          </span>
+        ))}
+      </pre>
+    </div>
+  );
 }
 
 export default function DiffView({
@@ -19,7 +76,13 @@ export default function DiffView({
   collapseUnchanged,
 }: DiffViewProps) {
   const { t } = useI18n();
-  const [collapsedSections, setCollapsedSections] = useState<Set<number>>(new Set());
+  const rows = useMemo(() => buildRows(diff), [diff]);
+  const items = useMemo<(Row | Fold)[]>(
+    () => (collapseUnchanged ? foldRows(rows, 3) : rows),
+    [rows, collapseUnchanged]
+  );
+  const [opened, setOpened] = useState({ items, starts: new Set<number>() });
+  const openStarts = opened.items === items ? opened.starts : new Set<number>();
 
   if (!diff.hasChanges) {
     return (
@@ -29,222 +92,80 @@ export default function DiffView({
     );
   }
 
-  const toggleCollapse = (index: number) => {
-    setCollapsedSections((prev) => {
-      const next = new Set(prev);
-      if (next.has(index)) {
-        next.delete(index);
-      } else {
-        next.add(index);
-      }
-      return next;
-    });
+  const toggleFold = (start: number) => {
+    const starts = new Set(openStarts);
+    if (!starts.delete(start)) starts.add(start);
+    setOpened({ items, starts });
   };
 
-  const processHunksForDisplay = () => {
-    if (!collapseUnchanged) {
-      return diff.hunks;
+  const renderRows = (chunk: Row[], key: number): ReactNode => {
+    if (mode === 'unified') {
+      return unifiedLines(chunk, diff).map((line, i) => (
+        <Cell
+          key={`${key}-${i}`}
+          {...line}
+          showLineNumbers={showLineNumbers}
+          className={`border-l-2 ${styles[line.type].border}`}
+        />
+      ));
     }
 
-    const processed: (DiffHunk | { type: 'collapsed'; count: number; index: number })[] = [];
-    let unchangedBuffer: DiffHunk[] = [];
-
-    diff.hunks.forEach((hunk, index) => {
-      if (hunk.type === 'unchanged') {
-        unchangedBuffer.push(hunk);
-      } else {
-        if (unchangedBuffer.length > 5) {
-          processed.push({
-            type: 'collapsed',
-            count: unchangedBuffer.length,
-            index: processed.length,
-          });
-          unchangedBuffer = [];
-        } else if (unchangedBuffer.length > 0) {
-          processed.push(...unchangedBuffer);
-          unchangedBuffer = [];
-        }
-        processed.push(hunk);
-      }
-    });
-
-    if (unchangedBuffer.length > 5) {
-      processed.push({
-        type: 'collapsed',
-        count: unchangedBuffer.length,
-        index: processed.length,
-      });
-    } else if (unchangedBuffer.length > 0) {
-      processed.push(...unchangedBuffer);
-    }
-
-    return processed;
-  };
-
-  const processedHunks = processHunksForDisplay();
-
-  if (mode === 'unified') {
-    return (
-      <div className="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
-        <div className="font-mono text-sm">
-          {processedHunks.map((item, index) => {
-            if ('type' in item && item.type === 'collapsed') {
-              const isCollapsed = collapsedSections.has(item.index);
-              return (
-                <div
-                  key={`collapsed-${index}`}
-                  className="bg-gray-800/50 border-y border-gray-700"
-                >
-                  <button
-                    onClick={() => toggleCollapse(item.index)}
-                    className="w-full px-4 py-2 flex items-center justify-center gap-2 text-gray-400 hover:text-gray-300 hover:bg-gray-800/70 transition-colors"
-                  >
-                    {isCollapsed ? (
-                      <ChevronDown className="h-4 w-4" />
-                    ) : (
-                      <ChevronUp className="h-4 w-4" />
-                    )}
-                    <span>
-                      {item.count} {t.unchangedLines}
-                    </span>
-                  </button>
-                </div>
-              );
-            }
-
-            const hunk = item as DiffHunk;
-            const lines = hunk.value.split('\n').filter((l, i, arr) => l || i < arr.length - 1);
-
-            return lines.map((line, lineIndex) => {
-              const lineNum = hunk.lineNumber ? hunk.lineNumber + lineIndex : '';
-              let bgColor = '';
-              let textColor = 'text-gray-300';
-              let prefix = ' ';
-
-              if (hunk.type === 'added') {
-                bgColor = 'bg-green-900/20';
-                textColor = 'text-green-400';
-                prefix = '+';
-              } else if (hunk.type === 'removed') {
-                bgColor = 'bg-red-900/20';
-                textColor = 'text-red-400';
-                prefix = '-';
-              }
-
-              return (
-                <div
-                  key={`${index}-${lineIndex}`}
-                  className={`flex ${bgColor} border-l-2 ${
-                    hunk.type === 'added'
-                      ? 'border-green-600'
-                      : hunk.type === 'removed'
-                      ? 'border-red-600'
-                      : 'border-transparent'
-                  }`}
-                >
-                  {showLineNumbers && (
-                    <span className="px-4 py-1 text-gray-500 select-none min-w-[60px] text-right">
-                      {lineNum}
-                    </span>
-                  )}
-                  <span className={`px-2 py-1 ${textColor} select-none`}>{prefix}</span>
-                  <pre className={`px-2 py-1 flex-1 ${textColor} whitespace-pre-wrap break-all`}>
-                    {line}
-                  </pre>
-                </div>
-              );
-            });
-          })}
-        </div>
+    return chunk.map((row, i) => (
+      <div key={`${key}-${i}`} className="grid grid-cols-2 divide-x divide-gray-800">
+        {row.left ? (
+          <Cell
+            {...row.left}
+            type={row.type === 'unchanged' ? 'unchanged' : 'removed'}
+            showLineNumbers={showLineNumbers}
+          />
+        ) : (
+          <div className="bg-gray-800/40" />
+        )}
+        {row.right ? (
+          <Cell
+            {...row.right}
+            type={row.type === 'unchanged' ? 'unchanged' : 'added'}
+            showLineNumbers={showLineNumbers}
+          />
+        ) : (
+          <div className="bg-gray-800/40" />
+        )}
       </div>
+    ));
+  };
+
+  const content: ReactNode[] = [];
+  let chunk: Row[] = [];
+
+  items.forEach((item, index) => {
+    if (item.type !== 'fold') {
+      chunk.push(item);
+      return;
+    }
+
+    content.push(renderRows(chunk, index));
+    const isOpen = openStarts.has(item.start);
+    chunk = isOpen ? rows.slice(item.start, item.start + item.count) : [];
+    content.push(
+      <button
+        key={`fold-${item.start}`}
+        type="button"
+        onClick={() => toggleFold(item.start)}
+        aria-expanded={isOpen}
+        className="w-full px-4 py-2 flex items-center justify-center gap-2 bg-gray-800/50 border-y border-gray-700 text-gray-400 hover:text-gray-300 hover:bg-gray-800/70 transition-colors"
+      >
+        {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        <span>
+          {item.count} {item.count === 1 ? t.unchangedLine : t.unchangedLines}
+        </span>
+      </button>
     );
-  }
+  });
+  content.push(renderRows(chunk, items.length));
 
   return (
     <div className="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
-      <div className="grid grid-cols-2 divide-x divide-gray-800">
-        <div className="font-mono text-sm">
-          {processedHunks.map((item, index) => {
-            if ('type' in item && item.type === 'collapsed') {
-              return (
-                <div
-                  key={`collapsed-left-${index}`}
-                  className="bg-gray-800/50 border-y border-gray-700"
-                >
-                  <div className="px-4 py-2 text-center text-gray-400 text-xs">
-                    {item.count} {t.unchangedLines}
-                  </div>
-                </div>
-              );
-            }
-
-            const hunk = item as DiffHunk;
-            if (hunk.type === 'added') return null;
-
-            const lines = hunk.value.split('\n').filter((l, i, arr) => l || i < arr.length - 1);
-
-            return lines.map((line, lineIndex) => {
-              const lineNum = hunk.lineNumber ? hunk.lineNumber + lineIndex : '';
-              const bgColor = hunk.type === 'removed' ? 'bg-red-900/20' : '';
-              const textColor = hunk.type === 'removed' ? 'text-red-400' : 'text-gray-300';
-
-              return (
-                <div key={`left-${index}-${lineIndex}`} className={`flex ${bgColor}`}>
-                  {showLineNumbers && (
-                    <span className="px-4 py-1 text-gray-500 select-none min-w-[60px] text-right">
-                      {lineNum}
-                    </span>
-                  )}
-                  <pre className={`px-4 py-1 flex-1 ${textColor} whitespace-pre-wrap break-all`}>
-                    {line}
-                  </pre>
-                </div>
-              );
-            });
-          })}
-        </div>
-
-        <div className="font-mono text-sm">
-          {processedHunks.map((item, index) => {
-            if ('type' in item && item.type === 'collapsed') {
-              return (
-                <div
-                  key={`collapsed-right-${index}`}
-                  className="bg-gray-800/50 border-y border-gray-700"
-                >
-                  <div className="px-4 py-2 text-center text-gray-400 text-xs">
-                    {item.count} {t.unchangedLines}
-                  </div>
-                </div>
-              );
-            }
-
-            const hunk = item as DiffHunk;
-            if (hunk.type === 'removed') return null;
-
-            const lines = hunk.value.split('\n').filter((l, i, arr) => l || i < arr.length - 1);
-
-            return lines.map((line, lineIndex) => {
-              const lineNum = hunk.lineNumber ? hunk.lineNumber + lineIndex : '';
-              const bgColor = hunk.type === 'added' ? 'bg-green-900/20' : '';
-              const textColor = hunk.type === 'added' ? 'text-green-400' : 'text-gray-300';
-
-              return (
-                <div key={`right-${index}-${lineIndex}`} className={`flex ${bgColor}`}>
-                  {showLineNumbers && (
-                    <span className="px-4 py-1 text-gray-500 select-none min-w-[60px] text-right">
-                      {lineNum}
-                    </span>
-                  )}
-                  <pre className={`px-4 py-1 flex-1 ${textColor} whitespace-pre-wrap break-all`}>
-                    {line}
-                  </pre>
-                </div>
-              );
-            });
-          })}
-        </div>
-      </div>
+      <div className="font-mono text-sm">{content}</div>
     </div>
   );
 }

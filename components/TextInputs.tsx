@@ -76,7 +76,7 @@ export default function TextInputs({
           value={leftText}
           onChange={(e) => onLeftChange(e.target.value)}
           className="w-full h-64 bg-gray-900 text-white border border-gray-700 rounded-lg p-4 font-mono text-sm resize-y focus:outline-none focus:ring-2 focus:ring-blue-500"
-          placeholder="Enter or paste text here..."
+          placeholder={t.placeholder}
           spellCheck={false}
         />
       </div>
@@ -110,7 +110,7 @@ export default function TextInputs({
           value={rightText}
           onChange={(e) => onRightChange(e.target.value)}
           className="w-full h-64 bg-gray-900 text-white border border-gray-700 rounded-lg p-4 font-mono text-sm resize-y focus:outline-none focus:ring-2 focus:ring-blue-500"
-          placeholder="Enter or paste text here..."
+          placeholder={t.placeholder}
           spellCheck={false}
         />
       </div>
