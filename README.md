@@ -18,6 +18,8 @@ Unified or side-by-side, by line, word or character, with HTML export. 100% clie
 
 [Features](#features) · [Getting started](#getting-started) · [Usage](#usage) · [Browser support](#browser-support) · [FAQ](#faq)
 
+<img src=".github/social-preview.png" alt="diff-viewer: Two texts in. The difference out." width="860">
+
 </div>
 
 ---

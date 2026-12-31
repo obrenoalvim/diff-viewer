@@ -18,6 +18,8 @@ Unificado ou lado a lado, por linha, palavra ou caractere, com exportação em H
 
 [Funcionalidades](#funcionalidades) · [Como começar](#como-começar) · [Uso](#uso) · [Suporte a navegadores](#suporte-a-navegadores) · [Perguntas frequentes](#perguntas-frequentes)
 
+<img src=".github/social-preview.png" alt="diff-viewer: Two texts in. The difference out." width="860">
+
 </div>
 
 ---
